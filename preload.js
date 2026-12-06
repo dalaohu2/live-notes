@@ -16,4 +16,9 @@ contextBridge.exposeInMainWorld('api', {
   deleteCard: (id) => ipcRenderer.invoke('cards:delete', id),
   getDueCards: () => ipcRenderer.invoke('cards:due'),
   reviewCard: (id, grade) => ipcRenderer.invoke('cards:review', id, grade),
+
+  // AI 设置（注意：没有任何读取 API Key 的功能）
+  getSettings: () => ipcRenderer.invoke('settings:get'),
+  saveSettings: (baseUrl, model, apiKey) => ipcRenderer.invoke('settings:save', baseUrl, model, apiKey),
+  testAI: () => ipcRenderer.invoke('ai:test'),
 });

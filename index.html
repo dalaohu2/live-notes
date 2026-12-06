@@ -5,6 +5,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; img-src 'self' data:">
   <title>Live Notes</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="settings.css">
 </head>
 <body>
   <div class="toolbar">
@@ -13,6 +14,9 @@
     <span class="divider"></span>
     <button id="btn-new-card">制作卡片</button>
     <button id="btn-review">复习</button>
+    <button id="btn-manage">卡片管理</button>
+    <span class="divider"></span>
+    <button id="btn-settings">设置</button>
     <span id="file-name">未保存的新笔记</span>
     <span id="status"></span>
   </div>
@@ -22,10 +26,10 @@
     <div id="preview"></div>
   </div>
 
-  <!-- 制作卡片窗口 -->
+  <!-- 制作 / 修改卡片窗口 -->
   <dialog id="card-dialog">
     <form id="card-form">
-      <h3>制作复习卡片</h3>
+      <h3 id="card-dialog-title">制作复习卡片</h3>
       <label>
         问题
         <textarea id="card-question" rows="3" placeholder="比如：什么是闭包？"></textarea>
@@ -68,12 +72,56 @@
           <button data-grade="5" class="grade-good">记住了（3）</button>
         </div>
       </div>
+
+      <div class="review-footer">
+        <button id="btn-delete-in-review" class="link-btn">删除这张卡片</button>
+      </div>
     </div>
 
     <div id="review-summary" class="review-summary" hidden></div>
   </dialog>
 
+  <!-- 卡片管理窗口 -->
+  <dialog id="manage-dialog" class="wide">
+    <div class="review-header">
+      <span>卡片管理</span>
+      <button id="manage-close" class="icon-btn" title="关闭">×</button>
+    </div>
+    <div class="manage-toolbar">
+      <input id="card-search" type="search" placeholder="搜索问题或答案……">
+      <span id="card-count"></span>
+    </div>
+    <div id="card-list" class="card-list"></div>
+  </dialog>
+
+  <!-- AI 设置窗口 -->
+  <dialog id="settings-dialog">
+    <form id="settings-form">
+      <h3>AI 设置</h3>
+      <label>
+        接口地址（Base URL）
+        <input id="set-base-url" type="text" spellcheck="false">
+      </label>
+      <label>
+        模型名
+        <input id="set-model" type="text" spellcheck="false">
+      </label>
+      <label>
+        API Key
+        <input id="set-api-key" type="password" autocomplete="off" spellcheck="false">
+      </label>
+      <p id="key-hint" class="hint"></p>
+      <p id="settings-msg" class="form-msg"></p>
+      <div class="dialog-actions">
+        <button type="button" id="settings-test">测试连接</button>
+        <button type="button" id="settings-close">关闭</button>
+        <button type="submit" class="primary">保存</button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="node_modules/markdown-it/dist/browser/markdown-it.umd.min.js"></script>
   <script src="renderer.js"></script>
+  <script src="settings-ui.js"></script>
 </body>
 </html>

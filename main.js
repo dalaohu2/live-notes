@@ -3,6 +3,7 @@ const path = require('path');
 const fs = require('fs/promises');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
+const { registerAiHandlers } = require('./ai');
 
 // 记住当前打开的是哪个文件（由主进程保管，网页无法修改）
 let currentFilePath = null;
@@ -321,6 +322,11 @@ ipcMain.handle('code:run-python', async (event, code) => {
     child.stdin.end();
   });
 });
+
+// =====================================================
+// AI 功能（代码在 ai.js 里）
+// =====================================================
+registerAiHandlers();
 
 app.whenReady().then(createWindow);
 app.on('window-all-closed', () => app.quit());

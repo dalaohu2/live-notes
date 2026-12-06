@@ -1,0 +1,40 @@
+/* ===== AI 设置窗口 ===== */
+#settings-form label {
+  display: block;
+  margin-bottom: 12px;
+  font-size: 14px;
+  color: #444;
+}
+
+#settings-form input {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px;
+  font-family: Consolas, monospace;
+  font-size: 14px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+}
+
+.hint {
+  margin: -4px 0 8px;
+  font-size: 13px;
+  color: #888;
+}
+
+.form-msg {
+  min-height: 20px;
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: #666;
+  word-break: break-all;
+}
+
+.form-msg.ok {
+  color: #2e7d32;
+}
+
+.form-msg.error {
+  color: #c62828;
+}
