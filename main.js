@@ -1,6 +1,7 @@
 const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs/promises');
+const crypto = require('crypto');
 const { spawn } = require('child_process');
 
 // 记住当前打开的是哪个文件（由主进程保管，网页无法修改）
@@ -20,7 +21,168 @@ function createWindow() {
   win.loadFile('index.html');
 }
 
-// ===== 打开文件 =====
+// =====================================================
+// 复习卡片
+// =====================================================
+
+// 卡片数据存在系统给本 App 的专属文件夹里
+// Windows 上是 C:\Users\用户名\AppData\Roaming\live-notes\cards.json
+function cardsFilePath() {
+  return path.join(app.getPath('userData'), 'cards.json');
+}
+
+let cards = null;  // 内存里的卡片数据：{ 卡片ID: 卡片 }
+
+async function loadCards() {
+  if (cards) return cards;
+  try {
+    cards = JSON.parse(await fs.readFile(cardsFilePath(), 'utf-8'));
+  } catch (err) {
+    if (err.code === 'ENOENT') {
+      cards = {};  // 文件还不存在：第一次使用
+    } else {
+      throw err;
+    }
+  }
+  return cards;
+}
+
+// 安全写入：先写临时文件，再重命名替换，避免写到一半时文件损坏
+async function saveCards() {
+  const file = cardsFilePath();
+  const tmp = file + '.tmp';
+  await fs.writeFile(tmp, JSON.stringify(cards, null, 2), 'utf-8');
+  await fs.rename(tmp, file);
+}
+
+// 得到 'YYYY-MM-DD' 格式的日期（本地时间），offsetDays 表示往后推几天
+function dateStr(offsetDays = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+// 安全：检查问题和答案是不是合法的文字
+const MAX_CARD_TEXT = 2000;
+function validateCardText(question, answer) {
+  if (typeof question !== 'string' || typeof answer !== 'string') {
+    throw new Error('问题和答案必须是文字');
+  }
+  question = question.trim();
+  answer = answer.trim();
+  if (!question || !answer) {
+    throw new Error('问题和答案都不能为空');
+  }
+  if (question.length > MAX_CARD_TEXT || answer.length > MAX_CARD_TEXT) {
+    throw new Error(`问题和答案都不能超过 ${MAX_CARD_TEXT} 字`);
+  }
+  return { question, answer };
+}
+
+// SM-2 算法：grade 是 1（忘了）、3（模糊）、5（记住了）
+function applyReview(card, grade) {
+  if (grade < 3) {
+    card.repetitions = 0;
+    card.interval = 1;
+  } else {
+    if (card.repetitions === 0) {
+      card.interval = 1;
+    } else if (card.repetitions === 1) {
+      card.interval = 6;
+    } else {
+      card.interval = Math.round(card.interval * card.ease);
+    }
+    card.repetitions += 1;
+  }
+
+  // 根据这次的表现调整难易系数，最低 1.3
+  card.ease = Math.max(1.3, card.ease + (0.1 - (5 - grade) * (0.08 + (5 - grade) * 0.02)));
+  card.due = dateStr(card.interval);
+}
+
+// 制作一张新卡片
+ipcMain.handle('cards:create', async (event, question, answer) => {
+  const text = validateCardText(question, answer);
+  await loadCards();
+
+  const id = crypto.randomUUID();
+  cards[id] = {
+    id,
+    question: text.question,
+    answer: text.answer,
+    source: currentFilePath,   // 在哪篇笔记里做的（新笔记还没保存时为空）
+    created: dateStr(),
+    repetitions: 0,            // 连续答对的次数
+    interval: 0,               // 当前复习间隔（天）
+    ease: 2.5,                 // 难易系数
+    due: dateStr(),            // 下次复习日期：新卡片今天就可以复习
+  };
+  await saveCards();
+  return cards[id];
+});
+
+// 获取所有卡片（给卡片管理页用）
+ipcMain.handle('cards:list', async () => {
+  await loadCards();
+  return Object.values(cards);
+});
+
+// 修改卡片的问题和答案（复习进度保留）
+ipcMain.handle('cards:update', async (event, id, question, answer) => {
+  if (typeof id !== 'string') throw new Error('Invalid id');
+  const text = validateCardText(question, answer);
+  await loadCards();
+  const card = cards[id];
+  if (!card) throw new Error('Card not found');
+
+  card.question = text.question;
+  card.answer = text.answer;
+  await saveCards();
+  return card;
+});
+
+// 删除卡片
+ipcMain.handle('cards:delete', async (event, id) => {
+  if (typeof id !== 'string') throw new Error('Invalid id');
+  await loadCards();
+  if (!cards[id]) throw new Error('Card not found');
+
+  delete cards[id];
+  await saveCards();
+  return true;
+});
+
+// 获取今天到期的卡片
+ipcMain.handle('cards:due', async () => {
+  await loadCards();
+  const today = dateStr();
+  return Object.values(cards)
+    .filter((c) => c.due <= today)
+    .map(({ id, question, answer }) => ({ id, question, answer }));
+});
+
+// 提交一次复习结果
+ipcMain.handle('cards:review', async (event, id, grade) => {
+  // 安全：检查输入
+  if (typeof id !== 'string' || ![1, 3, 5].includes(grade)) {
+    throw new Error('Invalid review');
+  }
+  await loadCards();
+  const card = cards[id];
+  if (!card) throw new Error('Card not found');
+
+  applyReview(card, grade);
+  await saveCards();
+  return { interval: card.interval, due: card.due };
+});
+
+// =====================================================
+// 打开和保存文件
+// =====================================================
+
 ipcMain.handle('file:open', async (event) => {
   const win = BrowserWindow.fromWebContents(event.sender);
   const result = await dialog.showOpenDialog(win, {
@@ -34,7 +196,6 @@ ipcMain.handle('file:open', async (event) => {
   return { path: currentFilePath, content };
 });
 
-// ===== 保存文件 =====
 ipcMain.handle('file:save', async (event, content) => {
   // 安全：检查网页传来的数据类型，不信任任何输入
   if (typeof content !== 'string') {
@@ -56,7 +217,10 @@ ipcMain.handle('file:save', async (event, content) => {
   return currentFilePath;
 });
 
-// ===== 运行 Python 代码 =====
+// =====================================================
+// 运行 Python 代码
+// =====================================================
+
 const PYTHON_TIMEOUT_MS = 10000;          // 最长运行 10 秒
 const MAX_RAW_OUTPUT = 5 * 1024 * 1024;   // 原始输出（含图片）最多 5 MB
 const MAX_TEXT_OUTPUT = 100 * 1024;       // 文字输出最多 100 KB
