@@ -4,8 +4,15 @@
   <meta charset="UTF-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'">
   <title>Live Notes</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <h1>Hello, Live Notes</h1>
+  <div class="container">
+    <textarea id="editor" placeholder="在这里写 Markdown……"></textarea>
+    <div id="preview"></div>
+  </div>
+
+  <script src="node_modules/markdown-it/dist/browser/markdown-it.umd.min.js"></script>
+  <script src="renderer.js"></script>
 </body>
 </html>
