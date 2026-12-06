@@ -6,6 +6,7 @@
   <title>Live Notes</title>
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="settings.css">
+  <link rel="stylesheet" href="ai-cards.css">
 </head>
 <body>
   <div class="toolbar">
@@ -13,6 +14,7 @@
     <button id="btn-save">保存</button>
     <span class="divider"></span>
     <button id="btn-new-card">制作卡片</button>
+    <button id="btn-ai-cards">AI 生成卡片</button>
     <button id="btn-review">复习</button>
     <button id="btn-manage">卡片管理</button>
     <span class="divider"></span>
@@ -120,8 +122,24 @@
     </form>
   </dialog>
 
+  <!-- AI 草稿卡片窗口 -->
+  <dialog id="draft-dialog" class="wide">
+    <div class="review-header">
+      <span>AI 生成的草稿卡片（请检查后再保存）</span>
+      <button id="draft-close" class="icon-btn" title="关闭">×</button>
+    </div>
+    <p class="hint">AI 可能出错，也可能被资料里藏的指令误导。请逐张检查，可以直接修改，不需要的取消勾选。</p>
+    <div id="draft-list" class="draft-list"></div>
+    <p id="draft-msg" class="form-msg"></p>
+    <div class="dialog-actions">
+      <button type="button" id="draft-cancel">放弃全部</button>
+      <button type="button" id="draft-save" class="primary">保存选中的卡片</button>
+    </div>
+  </dialog>
+
   <script src="node_modules/markdown-it/dist/browser/markdown-it.umd.min.js"></script>
   <script src="renderer.js"></script>
   <script src="settings-ui.js"></script>
+  <script src="ai-cards-ui.js"></script>
 </body>
 </html>

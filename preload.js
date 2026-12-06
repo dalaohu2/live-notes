@@ -21,4 +21,7 @@ contextBridge.exposeInMainWorld('api', {
   getSettings: () => ipcRenderer.invoke('settings:get'),
   saveSettings: (baseUrl, model, apiKey) => ipcRenderer.invoke('settings:save', baseUrl, model, apiKey),
   testAI: () => ipcRenderer.invoke('ai:test'),
+
+  // AI 生成草稿卡片
+  generateCards: (noteText) => ipcRenderer.invoke('ai:generate-cards', noteText),
 });
