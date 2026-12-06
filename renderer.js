@@ -20,7 +20,7 @@ md.renderer.rules.fence = (tokens, idx, options, env, self) => {
           <button class="run-btn">▶ 运行</button>
         </div>
         <pre><code>${code}</code></pre>
-        <pre class="output" hidden></pre>
+        <div class="output" hidden></div>
       </div>`;
   }
 
@@ -56,24 +56,39 @@ preview.addEventListener('click', async (e) => {
   btn.textContent = '运行中…';
   output.hidden = false;
   output.classList.remove('error');
-  output.textContent = '';
+  output.replaceChildren();  // 清空上一次的结果
 
   try {
     const result = await window.api.runPython(code);
 
+    // 文字部分
     let text = result.stdout;
-    if (result.stderr) text += result.stderr;
+    if (result.stderr) text += (text ? '\n' : '') + result.stderr;
     if (result.timedOut) text += '\n[运行超过 10 秒，已强制停止]';
-    if (!text) text = '（没有输出）';
+    if (!text && result.images.length === 0) text = '（没有输出）';
 
-    // 安全：用 textContent 显示输出，输出里的内容不会被当成 HTML 执行
-    output.textContent = text;
+    if (text) {
+      const pre = document.createElement('pre');
+      // 安全：用 textContent 显示输出，输出里的内容不会被当成 HTML 执行
+      pre.textContent = text;
+      output.appendChild(pre);
+    }
+
+    // 图片部分
+    for (const b64 of result.images) {
+      const img = document.createElement('img');
+      img.src = 'data:image/png;base64,' + b64;
+      img.alt = '代码生成的图像';
+      output.appendChild(img);
+    }
 
     if (result.stderr || result.timedOut || result.exitCode !== 0) {
       output.classList.add('error');
     }
   } catch (err) {
-    output.textContent = '运行失败：' + err.message;
+    const pre = document.createElement('pre');
+    pre.textContent = '运行失败：' + err.message;
+    output.appendChild(pre);
     output.classList.add('error');
   } finally {
     btn.disabled = false;

@@ -99,13 +99,24 @@ body {
   opacity: 0.6;
 }
 
+/* ===== 运行结果 ===== */
 .code-block .output {
   border-top: 1px solid #ddd;
+  background: #fff;
+}
+
+.code-block .output pre {
   background: #fff;
   white-space: pre-wrap;
 }
 
-.code-block .output.error {
+.code-block .output img {
+  display: block;
+  max-width: 100%;
+  margin: 8px auto;
+}
+
+.code-block .output.error pre {
   color: #c62828;
   background: #fff5f5;
 }

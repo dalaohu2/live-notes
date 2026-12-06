@@ -57,8 +57,37 @@ ipcMain.handle('file:save', async (event, content) => {
 });
 
 // ===== 运行 Python 代码 =====
-const PYTHON_TIMEOUT_MS = 10000;   // 最长运行 10 秒
-const MAX_OUTPUT = 100 * 1024;     // 输出最多保留 100 KB
+const PYTHON_TIMEOUT_MS = 10000;          // 最长运行 10 秒
+const MAX_RAW_OUTPUT = 5 * 1024 * 1024;   // 原始输出（含图片）最多 5 MB
+const MAX_TEXT_OUTPUT = 100 * 1024;       // 文字输出最多 100 KB
+const MAX_IMAGES = 10;                    // 最多 10 张图
+const IMG_MARKER = '__LIVE_NOTES_IMAGE__:';
+
+// 包装代码：运行笔记里的代码，结束后把 matplotlib 画的图转成 base64 打印出来
+// 笔记里的代码从标准输入读取，不会拼接进这段代码里
+const PY_WRAPPER = `
+import sys, io, base64, warnings, traceback
+warnings.filterwarnings('ignore', message='.*non-interactive.*')
+code = sys.stdin.read()
+ok = True
+try:
+    exec(compile(code, '<note>', 'exec'), {'__name__': '__main__'})
+except SystemExit:
+    pass
+except BaseException:
+    ok = False
+    etype, value, tb = sys.exc_info()
+    traceback.print_exception(etype, value, tb.tb_next)
+finally:
+    if 'matplotlib.pyplot' in sys.modules:
+        import matplotlib.pyplot as plt
+        for num in plt.get_fignums()[:${MAX_IMAGES}]:
+            buf = io.BytesIO()
+            plt.figure(num).savefig(buf, format='png', dpi=100, bbox_inches='tight')
+            sys.stdout.write('\\n${IMG_MARKER}' + base64.b64encode(buf.getvalue()).decode('ascii') + '\\n')
+        plt.close('all')
+sys.exit(0 if ok else 1)
+`;
 
 ipcMain.handle('code:run-python', async (event, code) => {
   // 安全：检查输入
@@ -69,8 +98,11 @@ ipcMain.handle('code:run-python', async (event, code) => {
   return new Promise((resolve) => {
     // -I：隔离模式，不加载当前目录和用户环境里的模块
     // -X utf8：统一用 UTF-8 编码，避免中文乱码
-    // -：从标准输入读取代码
-    const child = spawn('python', ['-I', '-X', 'utf8', '-'], { windowsHide: true });
+    // MPLBACKEND=Agg：matplotlib 只在内存里画图，不弹窗口
+    const child = spawn('python', ['-I', '-X', 'utf8', '-c', PY_WRAPPER], {
+      windowsHide: true,
+      env: { ...process.env, MPLBACKEND: 'Agg' },
+    });
 
     let stdout = '';
     let stderr = '';
@@ -83,25 +115,44 @@ ipcMain.handle('code:run-python', async (event, code) => {
     }, PYTHON_TIMEOUT_MS);
 
     child.stdout.on('data', (data) => {
-      if (stdout.length < MAX_OUTPUT) stdout += data.toString();
+      if (stdout.length < MAX_RAW_OUTPUT) stdout += data.toString();
     });
     child.stderr.on('data', (data) => {
-      if (stderr.length < MAX_OUTPUT) stderr += data.toString();
+      if (stderr.length < MAX_TEXT_OUTPUT) stderr += data.toString();
     });
 
     // Python 启动失败（比如没装）
     child.on('error', (err) => {
       clearTimeout(timer);
-      resolve({ stdout: '', stderr: '无法启动 Python：' + err.message, exitCode: -1, timedOut: false });
+      resolve({ stdout: '', stderr: '无法启动 Python：' + err.message, images: [], exitCode: -1, timedOut: false });
     });
 
-    // Python 运行结束
+    // Python 运行结束：把图片和文字分开
     child.on('close', (exitCode) => {
       clearTimeout(timer);
-      resolve({ stdout, stderr, exitCode, timedOut });
+
+      const images = [];
+      const textLines = [];
+      for (const line of stdout.split(/\r?\n/)) {
+        if (line.startsWith(IMG_MARKER)) {
+          const b64 = line.slice(IMG_MARKER.length);
+          // 安全：只接受合法的 base64 字符
+          if (images.length < MAX_IMAGES && /^[A-Za-z0-9+/=]+$/.test(b64)) {
+            images.push(b64);
+          }
+        } else {
+          textLines.push(line);
+        }
+      }
+      let text = textLines.join('\n').replace(/\s+$/, '');
+      if (text.length > MAX_TEXT_OUTPUT) {
+        text = text.slice(0, MAX_TEXT_OUTPUT) + '\n[输出过长，已截断]';
+      }
+
+      resolve({ stdout: text, stderr, images, exitCode, timedOut });
     });
 
-    // 把代码通过标准输入交给 Python
+    // 把笔记里的代码通过标准输入交给 Python
     child.stdin.write(code);
     child.stdin.end();
   });
