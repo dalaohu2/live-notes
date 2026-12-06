@@ -10,13 +10,68 @@
   <div class="toolbar">
     <button id="btn-open">打开</button>
     <button id="btn-save">保存</button>
+    <span class="divider"></span>
+    <button id="btn-new-card">制作卡片</button>
+    <button id="btn-review">复习</button>
     <span id="file-name">未保存的新笔记</span>
+    <span id="status"></span>
   </div>
 
   <div class="container">
     <textarea id="editor" placeholder="在这里写 Markdown……"></textarea>
     <div id="preview"></div>
   </div>
+
+  <!-- 制作卡片窗口 -->
+  <dialog id="card-dialog">
+    <form id="card-form">
+      <h3>制作复习卡片</h3>
+      <label>
+        问题
+        <textarea id="card-question" rows="3" placeholder="比如：什么是闭包？"></textarea>
+      </label>
+      <label>
+        答案
+        <textarea id="card-answer" rows="4" placeholder="提示：先在左边选中一段文字，再点'制作卡片'，会自动填到这里"></textarea>
+      </label>
+      <p id="card-error" class="form-error"></p>
+      <div class="dialog-actions">
+        <button type="button" id="card-cancel">取消</button>
+        <button type="submit" class="primary">保存卡片</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 复习窗口 -->
+  <dialog id="review-dialog">
+    <div class="review-header">
+      <span>今日复习</span>
+      <button id="review-close" class="icon-btn" title="关闭">×</button>
+    </div>
+
+    <div class="progress-row">
+      <div class="progress">
+        <div id="progress-bar" class="progress-bar"></div>
+      </div>
+      <span id="progress-text">0 / 0</span>
+    </div>
+
+    <div id="review-body">
+      <div id="review-question" class="review-question"></div>
+      <div id="review-answer" class="review-answer" hidden></div>
+
+      <div class="review-actions">
+        <button id="btn-show-answer" class="primary">显示答案（空格）</button>
+        <div id="grade-buttons" hidden>
+          <button data-grade="1" class="grade-forgot">忘了（1）</button>
+          <button data-grade="3" class="grade-hard">模糊（2）</button>
+          <button data-grade="5" class="grade-good">记住了（3）</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="review-summary" class="review-summary" hidden></div>
+  </dialog>
 
   <script src="node_modules/markdown-it/dist/browser/markdown-it.umd.min.js"></script>
   <script src="renderer.js"></script>

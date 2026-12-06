@@ -10,6 +10,11 @@ body {
   height: 100vh;
 }
 
+button {
+  font-family: inherit;
+}
+
+/* ===== 工具栏 ===== */
 .toolbar {
   display: flex;
   align-items: center;
@@ -25,12 +30,26 @@ body {
   cursor: pointer;
 }
 
+.divider {
+  width: 1px;
+  height: 20px;
+  background: #ccc;
+  margin: 0 4px;
+}
+
 #file-name {
   margin-left: 8px;
   color: #666;
   font-size: 14px;
 }
 
+#status {
+  margin-left: auto;
+  color: #2e7d32;
+  font-size: 14px;
+}
+
+/* ===== 编辑区和预览区 ===== */
 .container {
   display: flex;
   flex: 1;
@@ -99,7 +118,6 @@ body {
   opacity: 0.6;
 }
 
-/* ===== 运行结果 ===== */
 .code-block .output {
   border-top: 1px solid #ddd;
   background: #fff;
@@ -119,4 +137,156 @@ body {
 .code-block .output.error pre {
   color: #c62828;
   background: #fff5f5;
+}
+
+/* ===== 弹窗通用样式 ===== */
+dialog {
+  border: none;
+  border-radius: 10px;
+  padding: 24px;
+  width: 520px;
+  max-width: 90vw;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25);
+}
+
+dialog::backdrop {
+  background: rgba(0, 0, 0, 0.35);
+}
+
+dialog h3 {
+  margin: 0 0 16px;
+}
+
+dialog button {
+  padding: 6px 16px;
+  font-size: 14px;
+  cursor: pointer;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  background: #fff;
+}
+
+dialog button.primary {
+  background: #1976d2;
+  border-color: #1976d2;
+  color: #fff;
+}
+
+/* ===== 制作卡片窗口 ===== */
+#card-form label {
+  display: block;
+  margin-bottom: 12px;
+  font-size: 14px;
+  color: #444;
+}
+
+#card-form textarea {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px;
+  font-family: inherit;
+  font-size: 14px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  resize: vertical;
+}
+
+.form-error {
+  min-height: 20px;
+  margin: 0 0 8px;
+  color: #c62828;
+  font-size: 13px;
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* ===== 复习窗口 ===== */
+.review-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: bold;
+  margin-bottom: 12px;
+}
+
+.icon-btn {
+  border: none !important;
+  font-size: 20px !important;
+  padding: 0 6px !important;
+  color: #666;
+}
+
+.progress-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.progress {
+  flex: 1;
+  height: 10px;
+  background: #e0e0e0;
+  border-radius: 5px;
+  overflow: hidden;
+}
+
+.progress-bar {
+  width: 0;
+  height: 100%;
+  background: #43a047;
+  transition: width 0.3s ease;
+}
+
+#progress-text {
+  font-size: 14px;
+  color: #555;
+  min-width: 48px;
+  text-align: right;
+}
+
+.review-question {
+  font-size: 20px;
+  font-weight: bold;
+  padding: 16px 0;
+  white-space: pre-wrap;
+}
+
+.review-answer {
+  font-size: 16px;
+  padding: 16px;
+  margin-bottom: 16px;
+  background: #f6f8fa;
+  border-radius: 6px;
+  white-space: pre-wrap;
+}
+
+.review-actions {
+  display: flex;
+  justify-content: center;
+}
+
+#grade-buttons {
+  display: flex;
+  gap: 8px;
+}
+
+#grade-buttons[hidden] {
+  display: none;
+}
+
+.grade-forgot { border-color: #e57373 !important; color: #c62828; }
+.grade-hard   { border-color: #ffb74d !important; color: #e65100; }
+.grade-good   { border-color: #81c784 !important; color: #2e7d32; }
+
+.review-summary {
+  text-align: center;
+  font-size: 16px;
+  line-height: 1.8;
+  padding: 16px 0;
 }

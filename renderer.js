@@ -41,6 +41,18 @@ editor.addEventListener('input', render);
 
 render();
 
+// ===== 顶部状态提示（几秒后自动消失）=====
+const statusEl = document.getElementById('status');
+let statusTimer = null;
+
+function showStatus(message) {
+  statusEl.textContent = message;
+  clearTimeout(statusTimer);
+  statusTimer = setTimeout(() => {
+    statusEl.textContent = '';
+  }, 2500);
+}
+
 // ===== 点击"运行"按钮 =====
 // 事件委托：在整个预览区上监听点击，再判断点的是不是运行按钮
 // 因为预览区每次打字都会重新生成，直接给按钮绑定事件会失效
@@ -117,13 +129,170 @@ async function saveFile() {
   const savedPath = await window.api.saveFile(editor.value);
   if (!savedPath) return;  // 用户点了取消
   showFileName(savedPath);
+  showStatus('已保存');
 }
 
 document.getElementById('btn-open').addEventListener('click', openFile);
 document.getElementById('btn-save').addEventListener('click', saveFile);
 
-// 键盘快捷键：Ctrl+S 保存，Ctrl+O 打开
+// =====================================================
+// 制作卡片
+// =====================================================
+const cardDialog = document.getElementById('card-dialog');
+const cardForm = document.getElementById('card-form');
+const cardQuestion = document.getElementById('card-question');
+const cardAnswer = document.getElementById('card-answer');
+const cardError = document.getElementById('card-error');
+
+function openCardDialog() {
+  // 如果左边选中了文字，自动填进"答案"
+  const selected = editor.value.substring(editor.selectionStart, editor.selectionEnd).trim();
+  cardQuestion.value = '';
+  cardAnswer.value = selected;
+  cardError.textContent = '';
+  cardDialog.showModal();
+  cardQuestion.focus();
+}
+
+cardForm.addEventListener('submit', async (e) => {
+  e.preventDefault();  // 阻止表单的默认提交行为（否则页面会刷新）
+  cardError.textContent = '';
+  try {
+    await window.api.createCard(cardQuestion.value, cardAnswer.value);
+    cardDialog.close();
+    showStatus('卡片已保存');
+    refreshDueCount();
+  } catch (err) {
+    // 主进程的报错格式是 "Error invoking remote method ...: Error: 具体原因"，只取最后的原因
+    cardError.textContent = err.message.split('Error: ').pop();
+  }
+});
+
+document.getElementById('card-cancel').addEventListener('click', () => cardDialog.close());
+document.getElementById('btn-new-card').addEventListener('click', openCardDialog);
+
+// =====================================================
+// 复习
+// =====================================================
+const reviewDialog = document.getElementById('review-dialog');
+const reviewBtn = document.getElementById('btn-review');
+const progressBar = document.getElementById('progress-bar');
+const progressText = document.getElementById('progress-text');
+const reviewBody = document.getElementById('review-body');
+const reviewQuestion = document.getElementById('review-question');
+const reviewAnswer = document.getElementById('review-answer');
+const showAnswerBtn = document.getElementById('btn-show-answer');
+const gradeButtons = document.getElementById('grade-buttons');
+const reviewSummary = document.getElementById('review-summary');
+
+let queue = [];      // 今天要复习的卡片
+let index = 0;       // 当前复习到第几张
+let stats = {};      // 每种选择各点了几次
+let answering = false;  // 防止连续快速点击导致重复提交
+
+// 在"复习"按钮上显示今天待复习的数量
+async function refreshDueCount() {
+  const due = await window.api.getDueCards();
+  reviewBtn.textContent = due.length > 0 ? `复习（${due.length}）` : '复习';
+}
+
+function updateProgress() {
+  const total = queue.length;
+  const percent = total === 0 ? 100 : (index / total) * 100;
+  progressBar.style.width = percent + '%';
+  progressText.textContent = `${index} / ${total}`;
+}
+
+function showCurrentCard() {
+  updateProgress();
+
+  if (index >= queue.length) {
+    showSummary();
+    return;
+  }
+
+  const card = queue[index];
+  reviewBody.hidden = false;
+  reviewSummary.hidden = true;
+  reviewQuestion.textContent = card.question;   // 安全：textContent
+  reviewAnswer.textContent = card.answer;
+  reviewAnswer.hidden = true;
+  showAnswerBtn.hidden = false;
+  gradeButtons.hidden = true;
+}
+
+function showAnswer() {
+  reviewAnswer.hidden = false;
+  showAnswerBtn.hidden = true;
+  gradeButtons.hidden = false;
+}
+
+async function grade(value) {
+  if (answering || index >= queue.length) return;
+  answering = true;
+  try {
+    await window.api.reviewCard(queue[index].id, value);
+    stats[value] += 1;
+    index += 1;
+    showCurrentCard();
+  } finally {
+    answering = false;
+  }
+}
+
+function showSummary() {
+  reviewBody.hidden = true;
+  reviewSummary.hidden = false;
+
+  if (queue.length === 0) {
+    reviewSummary.textContent = '今天没有需要复习的卡片 🎉';
+  } else {
+    reviewSummary.textContent =
+      `今天复习了 ${queue.length} 张卡片\n` +
+      `记住了 ${stats[5]} 张，模糊 ${stats[3]} 张，忘了 ${stats[1]} 张`;
+  }
+  refreshDueCount();
+}
+
+async function startReview() {
+  queue = await window.api.getDueCards();
+  index = 0;
+  stats = { 1: 0, 3: 0, 5: 0 };
+  reviewDialog.showModal();
+  showCurrentCard();
+}
+
+reviewBtn.addEventListener('click', startReview);
+showAnswerBtn.addEventListener('click', showAnswer);
+document.getElementById('review-close').addEventListener('click', () => reviewDialog.close());
+gradeButtons.addEventListener('click', (e) => {
+  const btn = e.target.closest('button[data-grade]');
+  if (btn) grade(Number(btn.dataset.grade));
+});
+reviewDialog.addEventListener('close', refreshDueCount);
+
+// =====================================================
+// 键盘快捷键
+// =====================================================
 document.addEventListener('keydown', (e) => {
+  // 复习窗口打开时：空格看答案，1/2/3 选择记忆程度
+  if (reviewDialog.open && !reviewBody.hidden) {
+    if (e.key === ' ' && !showAnswerBtn.hidden) {
+      e.preventDefault();
+      showAnswer();
+      return;
+    }
+    if (!gradeButtons.hidden) {
+      const map = { '1': 1, '2': 3, '3': 5 };
+      if (map[e.key]) {
+        e.preventDefault();
+        grade(map[e.key]);
+        return;
+      }
+    }
+  }
+
+  // Ctrl+S 保存，Ctrl+O 打开
   if (e.ctrlKey && e.key === 's') {
     e.preventDefault();
     saveFile();
@@ -133,3 +302,5 @@ document.addEventListener('keydown', (e) => {
     openFile();
   }
 });
+
+refreshDueCount();
