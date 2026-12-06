@@ -60,3 +60,52 @@ body {
   border-left: 4px solid #ccc;
   color: #555;
 }
+
+/* ===== 代码块 ===== */
+#preview pre {
+  margin: 0;
+  padding: 12px;
+  background: #f6f8fa;
+  font-family: Consolas, monospace;
+  font-size: 14px;
+  overflow-x: auto;
+}
+
+.code-block {
+  margin: 12px 0;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.code-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 12px;
+  background: #eaeef2;
+  font-size: 13px;
+  color: #555;
+}
+
+.run-btn {
+  padding: 2px 12px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.run-btn:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.code-block .output {
+  border-top: 1px solid #ddd;
+  background: #fff;
+  white-space: pre-wrap;
+}
+
+.code-block .output.error {
+  color: #c62828;
+  background: #fff5f5;
+}

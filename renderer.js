@@ -2,6 +2,31 @@
 // html: false —— 安全设置：笔记里直接写的 HTML 标签会被当成普通文字显示，不会执行
 const md = window.markdownit({ html: false, linkify: true });
 
+// ===== 自定义代码块的显示方式 =====
+// 默认的代码块渲染方式先存起来，非 Python 代码块继续用它
+const defaultFence = md.renderer.rules.fence;
+
+md.renderer.rules.fence = (tokens, idx, options, env, self) => {
+  const token = tokens[idx];
+  const lang = token.info.trim().split(/\s+/)[0];
+
+  if (lang === 'python') {
+    // 安全：代码内容先转义，防止代码里的 < > 被当成 HTML
+    const code = md.utils.escapeHtml(token.content);
+    return `
+      <div class="code-block">
+        <div class="code-header">
+          <span>Python</span>
+          <button class="run-btn">▶ 运行</button>
+        </div>
+        <pre><code>${code}</code></pre>
+        <pre class="output" hidden></pre>
+      </div>`;
+  }
+
+  return defaultFence(tokens, idx, options, env, self);
+};
+
 // 通过 id 找到左边的输入框和右边的预览区
 const editor = document.getElementById('editor');
 const preview = document.getElementById('preview');
@@ -15,6 +40,46 @@ function render() {
 editor.addEventListener('input', render);
 
 render();
+
+// ===== 点击"运行"按钮 =====
+// 事件委托：在整个预览区上监听点击，再判断点的是不是运行按钮
+// 因为预览区每次打字都会重新生成，直接给按钮绑定事件会失效
+preview.addEventListener('click', async (e) => {
+  const btn = e.target.closest('.run-btn');
+  if (!btn) return;
+
+  const block = btn.closest('.code-block');
+  const code = block.querySelector('code').textContent;
+  const output = block.querySelector('.output');
+
+  btn.disabled = true;
+  btn.textContent = '运行中…';
+  output.hidden = false;
+  output.classList.remove('error');
+  output.textContent = '';
+
+  try {
+    const result = await window.api.runPython(code);
+
+    let text = result.stdout;
+    if (result.stderr) text += result.stderr;
+    if (result.timedOut) text += '\n[运行超过 10 秒，已强制停止]';
+    if (!text) text = '（没有输出）';
+
+    // 安全：用 textContent 显示输出，输出里的内容不会被当成 HTML 执行
+    output.textContent = text;
+
+    if (result.stderr || result.timedOut || result.exitCode !== 0) {
+      output.classList.add('error');
+    }
+  } catch (err) {
+    output.textContent = '运行失败：' + err.message;
+    output.classList.add('error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '▶ 运行';
+  }
+});
 
 // ===== 打开和保存文件 =====
 const fileNameEl = document.getElementById('file-name');
